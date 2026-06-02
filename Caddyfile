@@ -1,5 +1,0 @@
-:20202 {
-    root * /home/mel/Projects/kelin/laravel/public
-    php_fastcgi
-    file_server
-}

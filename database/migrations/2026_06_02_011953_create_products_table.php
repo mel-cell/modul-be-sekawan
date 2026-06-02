@@ -11,11 +11,15 @@ return new class extends Migration {
     public function up(): void
     {
         Schema::create("products", function (Blueprint $table) {
-            $table->id();
+            $table->uuid("product_id")->primary();
             $table->string("product_name", 100)->nullable(false);
             $table->integer("product_stock")->nullable(false);
-            $table->integer("product_price")->nullabe(false);
+            $table->integer("product_price")->nullable(false);
+            $table->uuid("category_id")->nullable();
             $table->timestamps();
+            
+            //relasi
+            $table->foreign("category_id")->references("category_id")->on("categories")->onDelete("set null");
         });
     }
 
