@@ -4,14 +4,20 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use App\Models\Category;
+use App\Services\CacheService;
 use Illuminate\Support\Str;
 
 class CategoryController extends Controller
 {
+    private const CACHE_KEY_ALL = "categories_all";
+    private const CACHE_TTL = 3600;
+
     public function index()
     {
         try {
-            $categories = Category::with("products")->get();
+            $categories = CacheService::remember(self::CACHE_KEY_ALL, self::CACHE_TTL, function () {
+                return Category::with("products")->get();
+            });
             return response()->json([
                 "status" => true,
                 "message" => "Categories fetched successfully",
@@ -29,7 +35,9 @@ class CategoryController extends Controller
     public function show($category_id)
     {
         try {
-            $category = Category::with("products")->find($category_id);
+            $category = CacheService::remember("categories_show_{$category_id}", self::CACHE_TTL, function () use ($category_id) {
+                return Category::with("products")->find($category_id);
+            });
             if (!$category) {
                 return response()->json([
                     "status" => false,
@@ -60,6 +68,8 @@ class CategoryController extends Controller
             $validated["category_id"] = (string) Str::uuid();
 
             $category = Category::create($validated);
+
+            CacheService::forget(self::CACHE_KEY_ALL);
 
             return response()->json([
                 "status" => true,
@@ -92,6 +102,9 @@ class CategoryController extends Controller
             ]);
             $category->update($validated);
 
+            CacheService::forget(self::CACHE_KEY_ALL);
+            CacheService::forget("categories_show_{$category_id}");
+
             return response()->json([
                 "status" => true,
                 "message" => "Category updated successfully",
@@ -118,6 +131,9 @@ class CategoryController extends Controller
                 ], 404);
             }
             $category->delete();
+
+            CacheService::forget(self::CACHE_KEY_ALL);
+            CacheService::forget("categories_show_{$category_id}");
 
             return response()->json([
                 "status" => true,

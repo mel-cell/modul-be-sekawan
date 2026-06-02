@@ -4,14 +4,21 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use App\Models\ProductModel;
+use App\Models\Category;
+use App\Services\CacheService;
 use Illuminate\Support\Str;
 
 class ProductController extends Controller
 {
+    private const CACHE_KEY_ALL = "products_all";
+    private const CACHE_TTL = 3600;
+
     public function index()
     {
         try {
-            $products = ProductModel::getAllProducts();
+            $products = CacheService::remember(self::CACHE_KEY_ALL, self::CACHE_TTL, function () {
+                return ProductModel::getAllProducts();
+            });
             return response()->json([
                 "status" => true,
                 "message" => "Products fetched successfully",
@@ -36,7 +43,9 @@ class ProductController extends Controller
     public function show($product_id)
     {
         try {
-            $product = ProductModel::getProductById($product_id);
+            $product = CacheService::remember("products_show_{$product_id}", self::CACHE_TTL, function () use ($product_id) {
+                return ProductModel::getProductById($product_id);
+            });
             if (!$product) {
                 return response()->json([
                     "status" => false,
@@ -77,6 +86,9 @@ class ProductController extends Controller
 
             $validated["product_id"] = (string) Str::uuid();
             $product = ProductModel::create($validated);
+
+            CacheService::forget(self::CACHE_KEY_ALL);
+            CacheService::forget("categories_all");
 
             return response()->json([
                 "status" => true,
@@ -121,6 +133,10 @@ class ProductController extends Controller
             $product->update($validated);
             $product->load("category");
 
+            CacheService::forget(self::CACHE_KEY_ALL);
+            CacheService::forget("products_show_{$product_id}");
+            CacheService::forget("categories_all");
+
             return response()->json([
                 "status" => true,
                 "message" => "Product updated successfully",
@@ -155,6 +171,10 @@ class ProductController extends Controller
             }
 
             $product->delete();
+
+            CacheService::forget(self::CACHE_KEY_ALL);
+            CacheService::forget("products_show_{$product_id}");
+            CacheService::forget("categories_all");
 
             return response()->json([
                 "status" => true,
